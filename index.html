@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tài Xỉu VIP - Sảnh Trực Tuyến</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --gold: #fbbf24;
+            --tai: #ef4444;
+            --xiu: #3b82f6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; user-select: none; }
+        body { background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%); color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+
+        /* Login Screen */
+        #login-screen { position: fixed; inset: 0; background: rgba(9, 13, 22, 0.96); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .login-box { background: #1e293b; padding: 36px 28px; border-radius: 18px; border: 2px solid var(--gold); box-shadow: 0 0 35px rgba(251, 191, 36, 0.25); text-align: center; width: 92%; max-width: 410px; }
+        .login-box h1 { color: var(--gold); font-size: 26px; margin-bottom: 8px; letter-spacing: 1px; }
+        .login-box p { color: #94a3b8; font-size: 13px; margin-bottom: 24px; line-height: 1.5; }
+        .btn-google { background: #ffffff; color: #1f2937; font-weight: 700; border: none; padding: 13px 20px; border-radius: 10px; cursor: pointer; font-size: 15px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; transition: 0.2s; }
+        .btn-google:hover { background: #f1f5f9; transform: translateY(-1px); }
+        .admin-trigger { margin-top: 22px; font-size: 12px; color: #64748b; cursor: pointer; text-decoration: underline; }
+        #admin-login-box { display: none; margin-top: 14px; border-top: 1px solid #334155; padding-top: 14px; }
+        #admin-login-box input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; margin-bottom: 10px; }
+        .btn-admin-enter { background: #e11d48; color: white; border: none; padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+        /* Header */
+        header { width: 100%; max-width: 1150px; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: rgba(15, 23, 42, 0.9); border-bottom: 1px solid #334155; flex-wrap: wrap; gap: 10px; }
+        .user-info { display: flex; align-items: center; gap: 12px; }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--gold); color: #000; font-weight: bold; display: flex; justify-content: center; align-items: center; }
+        .balance-box { background: #0f172a; border: 1px solid var(--gold); padding: 6px 16px; border-radius: 20px; display: flex; align-items: center; gap: 10px; }
+        .balance-amount { color: var(--gold); font-weight: bold; font-size: 18px; }
+        .btn-logout { background: #ef4444; color: white; border: none; padding: 5px 12px; border-radius: 12px; cursor: pointer; font-size: 12px; font-weight: bold; }
+
+        /* Game Container */
+        .game-container { width: 100%; max-width: 1150px; padding: 18px; display: flex; flex-direction: column; gap: 18px; }
+        .casino-table { background: radial-gradient(circle, #065f46 0%, #022c22 100%); border: 7px solid #78350f; outline: 3px solid var(--gold); border-radius: 120px; padding: 26px 34px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); }
+        .center-stage { display: flex; justify-content: space-around; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 18px; }
+        .bet-zone { width: 250px; height: 165px; border-radius: 22px; border: 3px solid rgba(255,255,255,0.2); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 14px; cursor: pointer; transition: 0.2s; }
+        .bet-zone.tai { background: linear-gradient(135deg, rgba(239,68,68,0.25), rgba(153,27,27,0.45)); border-color: #f87171; }
+        .bet-zone.xiu { background: linear-gradient(135deg, rgba(59,130,246,0.25), rgba(30,64,175,0.45)); border-color: #60a5fa; }
+        .bet-zone.win-glow { animation: pulseWin 0.7s infinite alternate; border-color: var(--gold); box-shadow: 0 0 28px var(--gold); }
+        @keyframes pulseWin { from { transform: scale(1); } to { transform: scale(1.05); } }
+        .zone-title { font-size: 34px; font-weight: 900; letter-spacing: 3px; }
+        .tai .zone-title { color: #fca5a5; }
+        .xiu .zone-title { color: #93c5fd; }
+        .total-pot { font-size: 15px; font-weight: bold; color: var(--gold); background: rgba(0,0,0,0.55); padding: 4px 12px; border-radius: 10px; }
+        .my-bet { font-size: 13px; color: #4ade80; font-weight: bold; }
+
+        /* Bowl & Dice */
+        .bowl-container { width: 180px; height: 180px; border-radius: 50%; background: #e2e8f0; border: 8px solid #94a3b8; display: flex; justify-content: center; align-items: center; position: relative; }
+        .dice-area { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: 115px; }
+        .dice { width: 42px; height: 42px; background: white; border-radius: 8px; display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; color: #0f172a; box-shadow: 0 3px 6px rgba(0,0,0,0.4); }
+        .dice.red { color: #dc2626; }
+        .bowl-cover { position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fbbf24, #b45309 70%, #451a03 100%); border: 4px solid #fef08a; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform 0.6s ease, opacity 0.5s; z-index: 10; }
+        .bowl-cover.open { transform: translate(110px, -90px) rotate(25deg); opacity: 0; pointer-events: none; }
+        .timer-text { font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+        .status-badge { font-size: 11px; background: rgba(0,0,0,0.65); padding: 3px 10px; border-radius: 10px; color: #fef08a; }
+
+        /* Side Bets & Chips */
+        .side-bets { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+        .side-bet-box { background: rgba(0,0,0,0.38); border: 1px solid rgba(251,191,36,0.4); border-radius: 12px; padding: 10px; text-align: center; cursor: pointer; }
+        .side-bet-box:hover { border-color: var(--gold); background: rgba(251,191,36,0.12); }
+        .chip-rack { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(15,23,42,0.9); padding: 14px; border-radius: 16px; border: 1px solid #334155; }
+        .chip { width: 54px; height: 54px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-weight: 900; font-size: 12px; cursor: pointer; border: 3px dashed white; color: white; transition: 0.15s; }
+        .chip.selected { transform: scale(1.15) translateY(-4px); box-shadow: 0 0 16px var(--gold); border-color: var(--gold); }
+        .c-100k { background: #64748b; } .c-500k { background: #0284c7; } .c-1m { background: #059669; }
+        .c-10m { background: #d97706; } .c-50m { background: #dc2626; } .c-200m { background: #7c3aed; } .c-900m { background: #111827; color: #fbbf24; }
+
+        /* Admin Panel */
+        #admin-panel { display: none; background: linear-gradient(90deg, #450a0a, #1e1b4b); border: 2px solid #f43f5e; border-radius: 14px; padding: 18px; }
+        .admin-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+        .btn-admin { padding: 8px 14px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; color: white; }
+        .user-table { width: 100%; border-collapse: collapse; font-size: 13px; background: rgba(0,0,0,0.4); border-radius: 8px; overflow: hidden; }
+        .user-table th, .user-table td { padding: 10px; text-align: left; border-bottom: 1px solid #334155; }
+        .btn-adj { padding: 4px 8px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; margin-right: 4px; }
+
+        /* Bottom Panels */
+        .bottom-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+        @media (max-width: 768px) { .bottom-panels { grid-template-columns: 1fr; } .casino-table { border-radius: 28px; padding: 18px; } }
+        .panel { background: #1e293b; border-radius: 12px; padding: 14px; border: 1px solid #334155; }
+        .panel h3 { font-size: 14px; color: var(--gold); margin-bottom: 10px; }
+        .roadmap { display: flex; gap: 6px; flex-wrap: wrap; }
+        .bead { width: 28px; height: 28px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 12px; font-weight: bold; }
+        .bead.T { background: var(--tai); } .bead.X { background: var(--xiu); } .bead.B { background: #eab308; color: #000; }
+        .chat-box { height: 130px; overflow-y: auto; background: #0f172a; padding: 8px; border-radius: 8px; font-size: 13px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 5px; }
+        .chat-input-row { display: flex; gap: 8px; }
+        .chat-input-row input { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; }
+        #toast { position: fixed; top: 75px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.95); border: 1px solid var(--gold); color: var(--gold); padding: 10px 22px; border-radius: 25px; font-weight: bold; z-index: 999; opacity: 0; pointer-events: none; transition: 0.3s; }
+    </style>
+</head>
+<body>
+
+    <div id="toast">Thông báo</div>
+
+    <!-- Màn hình đăng nhập -->
+    <div id="login-screen">
+        <div class="login-box">
+            <h1>🎲 TÀI XỈU VIP ONLINE</h1>
+            <p>Đăng nhập / Đăng ký bằng tài khoản Google để vào sảnh.<br>Tài khoản mới nhận ngay <b>1,000,000 (1M)</b> trải nghiệm.</p>
+            <button class="btn-google" id="google-login-btn">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" alt="G">
+                Đăng nhập / Đăng ký bằng Google
+            </button>
+
+            <div class="admin-trigger" onclick="toggleAdminLogin()">Quản trị viên hệ thống</div>
+            <div id="admin-login-box">
+                <input type="password" id="admin-pass-input" placeholder="Nhập mật khẩu Admin...">
+                <button class="btn-admin-enter" onclick="loginAdmin()">VÀO SẢNH ADMIN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="user-info">
+            <div class="avatar" id="user-avatar">U</div>
+            <div>
+                <div style="font-weight: bold;" id="display-username">Người chơi</div>
+                <div style="font-size: 12px; color: #94a3b8;" id="user-role">Thành viên Google</div>
+            </div>
+        </div>
+        <div class="balance-box">
+            <span>💰 Số dư:</span>
+            <span class="balance-amount" id="balance-display">1,000,000</span>
+            <button class="btn-logout" onclick="location.reload()">Thoát</button>
+        </div>
+    </header>
+
+    <!-- Game Container -->
+    <div class="game-container">
+        <div class="casino-table">
+            <div style="text-align: center; margin-bottom: 12px; color: #fde68a; font-size: 13px;">
+                PHIÊN #<span id="round-number">1001</span> • MỨC CƯỢC: 100K - 900M
+            </div>
+
+            <div class="center-stage">
+                <div class="bet-zone tai" id="zone-tai" onclick="placeBet('tai')">
+                    <div class="zone-title">TÀI</div>
+                    <div style="font-size: 12px; color: #cbd5e1;">11 - 17 Điểm (1 ăn 1)</div>
+                    <div class="total-pot">Tổng hũ: <span id="pot-tai">0</span></div>
+                    <div class="my-bet">Bạn cược: <span id="my-tai">0</span></div>
+                </div>
+
+                <div class="bowl-container">
+                    <div class="dice-area" id="dice-area">
+                        <div class="dice red">⚀</div>
+                        <div class="dice">⚁</div>
+                        <div class="dice">⚂</div>
+                    </div>
+                    <div class="bowl-cover" id="bowl-cover">
+                        <div class="timer-text" id="timer-display">20</div>
+                        <div class="status-badge" id="status-text">ĐANG CƯỢC</div>
+                    </div>
+                </div>
+
+                <div class="bet-zone xiu" id="zone-xiu" onclick="placeBet('xiu')">
+                    <div class="zone-title">XỈU</div>
+                    <div style="font-size: 12px; color: #cbd5e1;">4 - 10 Điểm (1 ăn 1)</div>
+                    <div class="total-pot">Tổng hũ: <span id="pot-xiu">0</span></div>
+                    <div class="my-bet">Bạn cược: <span id="my-xiu">0</span></div>
+                </div>
+            </div>
+
+            <div class="side-bets">
+                <div class="side-bet-box" onclick="placeBet('bao')">
+                    <div style="font-weight:bold; color:#fde68a;">BÃO BẤT KỲ (1:30)</div>
+                    <div style="font-size:12px; color:#4ade80;">Cược: <span id="my-bao">0</span></div>
+                </div>
+                <div class="side-bet-box" onclick="placeBet('chan')">
+                    <div style="font-weight:bold; color:#fde68a;">TỔNG CHẴN (1:1)</div>
+                    <div style="font-size:12px; color:#4ade80;">Cược: <span id="my-chan">0</span></div>
+                </div>
+                <div class="side-bet-box" onclick="placeBet('le')">
+                    <div style="font-weight:bold; color:#fde68a;">TỔNG LẺ (1:1)</div>
+                    <div style="font-size:12px; color:#4ade80;">Cược: <span id="my-le">0</span></div>
+                </div>
+                <div class="side-bet-box" onclick="placeBet('doi')">
+                    <div style="font-weight:bold; color:#fde68a;">BỘ ĐÔI (1:10)</div>
+                    <div style="font-size:12px; color:#4ade80;">Cược: <span id="my-doi">0</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Khay phỉnh -->
+        <div class="chip-rack">
+            <div class="chip c-100k selected" onclick="selectChip(100000, this)">100K</div>
+            <div class="chip c-500k" onclick="selectChip(500000, this)">500K</div>
+            <div class="chip c-1m" onclick="selectChip(1000000, this)">1M</div>
+            <div class="chip c-10m" onclick="selectChip(10000000, this)">10M</div>
+            <div class="chip c-50m" onclick="selectChip(50000000, this)">50M</div>
+            <div class="chip c-200m" onclick="selectChip(200000000, this)">200M</div>
+            <div class="chip c-900m" onclick="selectChip(900000000, this)">900M</div>
+        </div>
+
+        <!-- Bảng Điều Khiển Admin -->
+        <div id="admin-panel">
+            <div class="admin-top">
+                <div>
+                    <h2 style="color:#fb7185; font-size:17px;">🛡️ BẢNG ĐIỀU KHIỂN ADMIN REALTIME</h2>
+                    <div style="margin-top:6px; font-size:14px;">
+                        🔮 Kết quả ván này: <b id="admin-dice-preview" style="color:#fbbf24;">...</b> |
+                        🏆 Cửa thắng: <b id="admin-winner-preview" style="color:#4ade80;">...</b>
+                    </div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn-admin" style="background:#dc2626;" onclick="forceResult('tai')">Ép về TÀI</button>
+                    <button class="btn-admin" style="background:#2563eb;" onclick="forceResult('xiu')">Ép về XỈU</button>
+                    <button class="btn-admin" style="background:#d97706;" onclick="forceResult('bao')">Ép về BÃO</button>
+                </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th>Người chơi</th>
+                            <th>Số dư hiện tại</th>
+                            <th>Đang cược ván này</th>
+                            <th>Điều chỉnh ví tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-user-list"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Soi cầu & Chat sảnh -->
+        <div class="bottom-panels">
+            <div class="panel">
+                <h3>📊 BẢNG SOI CẦU (20 VÁN GẦN NHẤT)</h3>
+                <div class="roadmap" id="roadmap"></div>
+            </div>
+            <div class="panel">
+                <h3>💬 SẢNH CHAT & LUỒNG CƯỢC TRỰC TIẾP</h3>
+                <div class="chat-box" id="chat-box"></div>
+                <div class="chat-input-row">
+                    <input type="text" id="chat-input" placeholder="Nhập tin nhắn giao lưu..." onkeypress="if(event.key==='Enter') sendChat()">
+                    <button class="btn-admin" style="background:#059669;" onclick="sendChat()">Gửi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+        // 1. DÁN URL MÁY CHỦ NODE.JS CỦA BẠN VÀO ĐÂY (VD: https://taixiu-server.onrender.com)
+        // Nếu đặt chung trong thư mục public/ của server.js thì để trống ""
+        const SERVER_URL = "";
+
+        // 2. DÁN FIREBASE CONFIG CỦA BẠN ĐỂ DÙNG ĐĂNG NHẬP GOOGLE THẬT
+        const firebaseConfig = {
+            apiKey: "YOUR_FIREBASE_API_KEY",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID"
+        };
+
+        let auth = null;
+        let provider = null;
+        if (firebaseConfig.apiKey !== "YOUR_FIREBASE_API_KEY") {
+            const app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            provider = new GoogleAuthProvider();
+        }
+
+        const socket = io(SERVER_URL);
+        let selectedChip = 100000;
+        let myBets = { tai: 0, xiu: 0, bao: 0, chan: 0, le: 0, doi: 0 };
+        const diceIcons = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+        function formatMoney(n) {
+            if (n >= 1e9) return (n / 1e9).toFixed(2).replace(/\.00$/, '') + 'B';
+            if (n >= 1e6) return (n / 1e6).toFixed(2).replace(/\.00$/, '') + 'M';
+            if (n >= 1e3) return (n / 1e3).toFixed(0) + 'K';
+            return n.toString();
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.style.opacity = 1;
+            setTimeout(() => t.style.opacity = 0, 2500);
+        }
+
+        // Đăng nhập Google
+        document.getElementById('google-login-btn').onclick = async () => {
+            if (auth && provider) {
+                try {
+                    const res = await signInWithPopup(auth, provider);
+                    socket.emit('login_google', {
+                        uid: res.user.uid,
+                        email: res.user.email,
+                        name: res.user.displayName
+                    });
+                } catch (err) {
+                    showToast("Lỗi đăng nhập Google: " + err.message);
+                }
+            } else {
+                // Nếu chưa điền Firebase Config, yêu cầu nhập Gmail để đăng ký/đăng nhập trực tiếp lên server
+                const email = prompt("Nhập địa chỉ Gmail của bạn để đăng ký / đăng nhập:");
+                if (email && email.includes('@')) {
+                    const name = email.split('@')[0];
+                    socket.emit('login_google', { uid: email.toLowerCase(), email, name });
+                } else if (email) {
+                    showToast("Vui lòng nhập đúng định dạng Gmail!");
+                }
+            }
+        };
+
+        window.toggleAdminLogin = () => {
+            const box = document.getElementById('admin-login-box');
+            box.style.display = box.style.display === 'block' ? 'none' : 'block';
+        };
+
+        window.loginAdmin = () => {
+            const password = document.getElementById('admin-pass-input').value;
+            socket.emit('login_admin', { password });
+        };
+
+        window.selectChip = (val, el) => {
+            selectedChip = val;
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('selected'));
+            el.classList.add('selected');
+        };
+
+        window.placeBet = (door) => {
+            socket.emit('place_bet', { door, amount: selectedChip });
+        };
+
+        window.forceResult = (target) => {
+            socket.emit('admin_force_result', target);
+        };
+
+        window.adjustUser = (targetUserId, delta, setExact = null) => {
+            socket.emit('admin_adjust_balance', { targetUserId, delta, setExact });
+        };
+
+        window.sendChat = () => {
+            const input = document.getElementById('chat-input');
+            if (input.value.trim()) {
+                socket.emit('send_chat', input.value);
+                input.value = '';
+            }
+        };
+
+        function renderBetsAndPots(pots) {
+            if (pots) {
+                document.getElementById('pot-tai').innerText = formatMoney(pots.tai);
+                document.getElementById('pot-xiu').innerText = formatMoney(pots.xiu);
+            }
+            for (const k of ['tai', 'xiu', 'bao', 'chan', 'le', 'doi']) {
+                document.getElementById('my-' + k).innerText = formatMoney(myBets[k] || 0);
+            }
+        }
+
+        function renderRoadmap(list) {
+            document.getElementById('roadmap').innerHTML = list.map(c => `<div class="bead ${c}">${c}</div>`).join('');
+        }
+
+        function appendChat(html) {
+            const box = document.getElementById('chat-box');
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // Lắng nghe sự kiện từ máy chủ
+        socket.on('auth_error', (msg) => showToast(msg));
+        socket.on('toast_msg', (msg) => showToast(msg));
+
+        socket.on('auth_success', ({ role, user, gameState }) => {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('display-username').innerText = user.name;
+            document.getElementById('user-avatar').innerText = user.name[0].toUpperCase();
+            document.getElementById('balance-display').innerText = user.balance.toLocaleString('vi-VN');
+
+            if (role === 'admin') {
+                document.getElementById('user-role').innerText = '👑 QUẢN TRỊ VIÊN';
+                document.getElementById('admin-panel').style.display = 'block';
+            }
+
+            myBets = gameState.myBets;
+            document.getElementById('round-number').innerText = gameState.roundNumber;
+            document.getElementById('timer-display').innerText = gameState.timeLeft;
+            renderBetsAndPots(gameState.totalPots);
+            renderRoadmap(gameState.historyRoadmap);
+        });
+
+        socket.on('timer_tick', ({ timeLeft, totalPots }) => {
+            document.getElementById('timer-display').innerText = timeLeft;
+            renderBetsAndPots(totalPots);
+        });
+
+        socket.on('round_start', ({ roundNumber, timeLeft, totalPots, historyRoadmap }) => {
+            myBets = { tai: 0, xiu: 0, bao: 0, chan: 0, le: 0, doi: 0 };
+            document.getElementById('round-number').innerText = roundNumber;
+            document.getElementById('timer-display').innerText = timeLeft;
+            document.getElementById('status-text').innerText = 'ĐANG CƯỢC';
+            document.getElementById('bowl-cover').classList.remove('open');
+            document.getElementById('zone-tai').classList.remove('win-glow');
+            document.getElementById('zone-xiu').classList.remove('win-glow');
+            renderBetsAndPots(totalPots);
+            renderRoadmap(historyRoadmap);
+        });
+
+        socket.on('round_reveal', ({ dice, sum, winner, historyRoadmap }) => {
+            document.getElementById('status-text').innerText = 'MỞ BÁT!';
+            document.getElementById('dice-area').innerHTML = dice.map(v =>
+                `<div class="dice ${(v===1||v===4)?'red':''}">${diceIcons[v]}</div>`
+            ).join('');
+            document.getElementById('bowl-cover').classList.add('open');
+            if (winner === 'TAI') document.getElementById('zone-tai').classList.add('win-glow');
+            if (winner === 'XIU') document.getElementById('zone-xiu').classList.add('win-glow');
+            renderRoadmap(historyRoadmap);
+            appendChat(`<span style="color:#fbbf24;">🎲 Kết quả: ${dice.join('-')} (Tổng ${sum} - ${winner})</span>`);
+        });
+
+        socket.on('bet_confirmed', ({ balance, myBets: updatedBets, totalPots }) => {
+            myBets = updatedBets;
+            document.getElementById('balance-display').innerText = balance.toLocaleString('vi-VN');
+            renderBetsAndPots(totalPots);
+        });
+
+        socket.on('win_notification', ({ winAmount, newBalance }) => {
+            document.getElementById('balance-display').innerText = newBalance.toLocaleString('vi-VN');
+            showToast(`🎉 BẠN THẮNG +${formatMoney(winAmount)}!`);
+        });
+
+        socket.on('balance_updated', ({ balance, reason }) => {
+            document.getElementById('balance-display').innerText = balance.toLocaleString('vi-VN');
+            showToast(reason);
+        });
+
+        socket.on('live_feed', (msg) => {
+            appendChat(`<span style="color:#94a3b8;">💰 ${msg}</span>`);
+        });
+
+        socket.on('chat_message', ({ sender, text, isAdmin }) => {
+            const color = isAdmin ? '#fb7185' : '#38bdf8';
+            appendChat(`<b style="color:${color};">${sender}:</b> ${text}`);
+        });
+
+        socket.on('admin_update', ({ preview, users }) => {
+            document.getElementById('admin-dice-preview').innerText = `${preview.dice.join(' - ')} (Tổng ${preview.sum})`;
+            document.getElementById('admin-winner-preview').innerText = `${preview.winner} | ${preview.parity}`;
+
+            const tbody = document.getElementById('admin-user-list');
+            tbody.innerHTML = users.map(u => {
+                const betsStr = Object.entries(u.currentBets)
+                    .filter(([, v]) => v > 0)
+                    .map(([k, v]) => `${k.toUpperCase()}: ${formatMoney(v)}`).join(', ') || 'Chưa cược';
+                return `
+                    <tr>
+                        <td><b>${u.name}</b> ${u.online ? '🟢' : '⚪'}<br><span style="font-size:11px;color:#94a3b8;">${u.email}</span></td>
+                        <td style="color:#fbbf24;font-weight:bold;">${u.balance.toLocaleString('vi-VN')}</td>
+                        <td>${betsStr}</td>
+                        <td>
+                            <button class="btn-adj" style="background:#10b981;color:#fff;" onclick="adjustUser('${u.id}', 1000000)">+1M</button>
+                            <button class="btn-adj" style="background:#059669;color:#fff;" onclick="adjustUser('${u.id}', 10000000)">+10M</button>
+                            <button class="btn-adj" style="background:#ef4444;color:#fff;" onclick="adjustUser('${u.id}', -1000000)">-1M</button>
+                            <button class="btn-adj" style="background:#64748b;color:#fff;" onclick="adjustUser('${u.id}', 0, 1000000)">Về 1M</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        });
+    </script>
+</body>
+</html>
